@@ -9,10 +9,11 @@ import numpy as np
 import torch
 
 from .agent import MarioNet
+from .env import ACTION_LABELS
 from .hyperparams import Hyperparams, clamp_hp
 from .replay import ReplayBuffer
 
-ACTION_DIM = 7
+ACTION_DIM = len(ACTION_LABELS)
 
 
 def seed_everything(seed: int) -> None:

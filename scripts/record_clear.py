@@ -90,6 +90,7 @@ def main() -> int:
 
     torch.set_num_threads(1)
     from mario_app.agent import MarioNet, load_weights
+    from mario_app.env import ACTION_LABELS
 
     ap = argparse.ArgumentParser()
     ap.add_argument("stage")
@@ -101,7 +102,7 @@ def main() -> int:
     ap.add_argument("--save-best", action="store_true")
     args = ap.parse_args()
 
-    net = MarioNet()
+    net = MarioNet((4, 84, 84), len(ACTION_LABELS))
     load_weights(net, args.ckpt, device="cpu")
     net.eval()
 

@@ -68,9 +68,9 @@ def render_montage(stage: str, ckpt: Path, out_png: Path) -> None:
     import torch
 
     from mario_app.agent import MarioNet, load_weights
-    from mario_app.env import grab_screen, make_env
+    from mario_app.env import ACTION_LABELS, grab_screen, make_env
 
-    net = MarioNet()
+    net = MarioNet((4, 84, 84), len(ACTION_LABELS))
     load_weights(net, ckpt, device="cpu")
     net.eval()
     env = make_env(stage)
@@ -235,8 +235,9 @@ def run_worker(group: int) -> None:
 def merge_and_eval() -> None:
     import torch
 
-    from mario_app.agent import MarioNet, _clean_state_dict
+    from mario_app.agent import MarioNet, load_weights
     from mario_app.checkpoint import save_checkpoint
+    from mario_app.env import ACTION_LABELS
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     dones = []
@@ -250,8 +251,10 @@ def merge_and_eval() -> None:
     if cleared:
         acc = None
         for d in cleared:
-            raw = torch.load(d["checkpoint"], map_location="cpu")
-            sd = _clean_state_dict(raw)
+            # 行動数が違う旧チェックポイントも現在の形にそろえてから平均する
+            tmp_net = MarioNet((4, 84, 84), len(ACTION_LABELS))
+            load_weights(tmp_net, d["checkpoint"], device="cpu")
+            sd = tmp_net.state_dict()
             if acc is None:
                 acc = {k: v.float().clone() for k, v in sd.items()}
             else:
@@ -260,7 +263,7 @@ def merge_and_eval() -> None:
                         acc[k] += sd[k].float()
         n = float(len(cleared))
         merged_sd = {k: (v / n) for k, v in acc.items()}
-        net = MarioNet()
+        net = MarioNet((4, 84, 84), len(ACTION_LABELS))
         net.load_state_dict({k: v for k, v in merged_sd.items() if k in net.state_dict()},
                             strict=False)
         merged_dir = RESULTS / "merged"

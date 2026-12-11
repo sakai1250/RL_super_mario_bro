@@ -28,7 +28,12 @@ ACTION_LABELS = [
     "right + A + B",
     "A",
     "left",
+    "down",
 ]
+
+# SIMPLE_MOVEMENT に「下」を足したもの。8-4 は土管に入る（下）操作が
+# 無いと進めないため必須。既存の行動の番号は変えず、末尾に追加する。
+MOVEMENT = SIMPLE_MOVEMENT + [["down"]]
 
 # エージェント 1 ステップあたりに進める NES フレーム数（ノートブックと同じ 12）
 ACTION_REPEAT = 12
@@ -106,12 +111,16 @@ class FrameStack(gym.Wrapper):
 
 
 class RewardShaper:
-    """ノートブックの ``CustomRewardAndDoneEnv`` の報酬計算を移植。
+    """報酬計算。ノートブックの ``CustomRewardAndDoneEnv`` を基に調整したもの。
 
-    - 前進 +10 / 停止 -2 / 後退 -4
+    - 前進 +10 / 後退 -4（停止は 0。ファイヤーバーやパックンフラワーの
+      タイミング待ちを罰しないため）
     - 最長距離更新 +10、ゴール +100
-    - 残機減少ペナルティ -30 * (life - 1)
     - 最後に 0.2 倍
+
+    旧版にあった残機項 -30 * (life - 1) は毎ステップ一定の減点で、
+    待つ行動を強く不利にしていたため外した。最長距離ボーナスは
+    厳密に更新した時だけ（その場に留まって稼ぐのを防ぐ）。
 
     エピソード開始時に ``reset()`` を呼ぶ（最長距離もリセット）。
     """
@@ -130,22 +139,16 @@ class RewardShaper:
         if info.get("flag_get"):
             total_reward += 100.0
 
-        if x_pos >= self.max_x:
+        if x_pos > self.max_x:
             self.max_x = x_pos
             total_reward += 10.0
 
-        if (x_pos < self.max_x) & (x_pos - self.max_x > -100):
-            total_reward += 5.0
-
         if x_pos > self.cur_x:
             total_reward += 10.0
-        elif x_pos == self.cur_x:
-            total_reward -= 2.0
-        else:
+        elif x_pos < self.cur_x:
             total_reward -= 4.0
 
         self.cur_x = x_pos
-        total_reward -= 30.0 * (float(info.get("life", 1)) - 1.0)
         return total_reward * 0.2
 
 
@@ -158,7 +161,7 @@ def make_env(stage: str = "3-4", render_mode: str = "rgb_array") -> gym.Env:
         f"SuperMarioBros-{stage}-v0",
         render_mode=render_mode,
     )
-    env = JoypadSpace(env, SIMPLE_MOVEMENT)
+    env = JoypadSpace(env, MOVEMENT)
     env = GrayScaleObservation(env)
     env = ResizeObservation(env, shape=84)
     env = FrameStack(env, k=4)

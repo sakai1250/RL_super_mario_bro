@@ -88,7 +88,28 @@ def load_weights(net: MarioNet, path: str | Path, device: str | torch.device = "
             f"不足キー: {', '.join(missing_online[:3])} ..."
         )
 
-    net.load_state_dict({k: v for k, v in state.items() if k in expected}, strict=False)
+    adapted: dict[str, torch.Tensor] = {}
+    for key, value in state.items():
+        if key not in expected:
+            continue
+        want = expected[key]
+        if value.shape == want.shape:
+            adapted[key] = value
+        elif value.ndim == want.ndim and value.shape[1:] == want.shape[1:]:
+            # 最終層の行動数が違う場合（「下」追加の 7→8 など）。
+            # 共通の行動ぶんをコピーし、増えた行は既存行の平均で初期化する。
+            merged = want.clone()
+            rows = min(value.shape[0], want.shape[0])
+            merged[:rows] = value[:rows].to(merged.dtype)
+            if want.shape[0] > rows:
+                merged[rows:] = value.float().mean(dim=0, keepdim=True).to(merged.dtype)
+            adapted[key] = merged
+        else:
+            raise ValueError(
+                f"チェックポイントの形状が一致しません: {key} "
+                f"{tuple(value.shape)} != {tuple(want.shape)}"
+            )
+    net.load_state_dict(adapted, strict=False)
     if not any(k.startswith("target.") for k in state):
         net.target.load_state_dict(net.online.state_dict())
     net.eval()

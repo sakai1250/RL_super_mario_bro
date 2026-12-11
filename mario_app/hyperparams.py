@@ -15,15 +15,18 @@ class Hyperparams:
     """ノートブック ``sakai_rl_mario.ipynb`` の設定値と同じ既定値。"""
 
     epsilon: float = 1.0
-    epsilon_decay: float = 0.9999555
-    epsilon_min: float = 0.075
-    gamma: float = 0.9
+    # ε は 0.25 → 0.03 を約80万ステップで減衰する想定の値。
+    # タイミング待ち区間の成功を残すため下限は旧 0.075 より低くした。
+    epsilon_decay: float = 0.9999974
+    epsilon_min: float = 0.03
+    # 旧 0.9 は先読み約10ステップで、待った先の報酬がほぼ見えなかった。
+    gamma: float = 0.99
     learning_rate: float = 1e-4
     batch_size: int = 32
     learn_every: int = 3
     sync_every: int = 1000
     burnin: int = 1000
-    buffer_capacity: int = 10_000
+    buffer_capacity: int = 100_000
 
 
 @dataclass(frozen=True)
